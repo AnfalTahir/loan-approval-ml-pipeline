@@ -52,8 +52,36 @@ export default function Home() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     setResult(null);
+
+    const loanVal = Number(form.LoanAmount);
+    const incVal =
+      Number(form.ApplicantIncome || 0) + Number(form.CoapplicantIncome || 0);
+
+    if (!Number.isFinite(loanVal) || loanVal <= 0) {
+      setResult({
+        error: "Please enter a valid Loan Amount (in thousands).",
+      });
+      return;
+    }
+
+    if (loanVal > 1000000) {
+      setResult({
+        error:
+          "Loan Amount is entered in thousands, so this value is too large. Please enter a realistic number.",
+      });
+      return;
+    }
+
+    if (incVal > 0 && loanVal * 1000 > incVal * 15) {
+      setResult({
+        error:
+          "Warning: Loan Amount (in thousands) is extremely high compared to total income.",
+      });
+      return;
+    }
+
+    setLoading(true);
     try {
       const res = await fetch("/api/predict", {
         method: "POST",
@@ -61,7 +89,11 @@ export default function Home() {
         body: JSON.stringify(form),
       });
       const data = await res.json();
-      setResult(data);
+      if (!res.ok) {
+        setResult({ error: data?.error || "Prediction request failed." });
+      } else {
+        setResult(data);
+      }
     } catch (err) {
       setResult({ error: "Prediction failed. Check API server." });
     } finally {
@@ -149,6 +181,7 @@ export default function Home() {
                 type="number"
                 name="LoanAmount"
                 min="1"
+                max="1000000"
                 value={form.LoanAmount}
                 onChange={handleChange}
                 required
@@ -266,7 +299,12 @@ export default function Home() {
           align-items: center;
           justify-content: center;
           padding: 32px 16px;
-          background: linear-gradient(155deg, #f7f4fb 0%, #eef6f4 55%, #fdf6ee 100%);
+          background: linear-gradient(
+            155deg,
+            #f7f4fb 0%,
+            #eef6f4 55%,
+            #fdf6ee 100%
+          );
           font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
             Roboto, sans-serif;
           color: #26303d;
